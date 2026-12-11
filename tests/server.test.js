@@ -34,6 +34,7 @@ describe('API endpoints', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body).toHaveProperty('status', 'ok');
     expect(res.headers).toHaveProperty('content-security-policy');
+    expect(res.headers['content-security-policy']).toContain('connect-src \'self\' https://cdn.jsdelivr.net ws: wss:');
   });
 
   it('should reject invalid bearer tokens instead of silently creating anonymous users', async () => {
