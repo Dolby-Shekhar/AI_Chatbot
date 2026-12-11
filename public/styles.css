@@ -10,9 +10,11 @@
   --ink: #f3f2f8;
   --ink-soft: #d3d1df;
   --muted: #89889a;
-  --subtle: #5e5e6d;
+  --subtle: #a6a4b8;
   --violet: #a796ff;
-  --violet-bright: #8976ff;
+  --violet-bright: #6954da;
+  --code-ink: #e5dcff;
+  --code-bg: rgba(152, 132, 255, 0.18);
   --mint: #83e3c2;
   --danger: #ff8585;
   --shadow: 0 24px 80px rgba(0, 0, 0, 0.34);
@@ -32,10 +34,12 @@ html[data-theme='light'] {
   --line-strong: rgba(49, 42, 75, 0.16);
   --ink: #211e31;
   --ink-soft: #3d394d;
-  --muted: #777387;
-  --subtle: #9995a8;
-  --violet: #7662df;
+  --muted: #686476;
+  --subtle: #666273;
+  --violet: #6b56c5;
   --violet-bright: #6954da;
+  --code-ink: #49378f;
+  --code-bg: #eee9ff;
   --mint: #278768;
   --shadow: 0 24px 80px rgba(42, 33, 75, 0.13);
 }
@@ -160,7 +164,7 @@ textarea:focus-visible {
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-  background: linear-gradient(105deg, #8270ed, #a18bfa);
+  background: linear-gradient(105deg, #5949ac, #6453bb);
   border: 1px solid rgba(211, 199, 255, 0.25);
   border-radius: 12px;
   box-shadow: 0 7px 22px rgba(123, 101, 238, 0.19);
@@ -869,7 +873,7 @@ html[data-theme='light'] .welcome h2 span {
 .message.user {
   align-self: flex-end;
   color: #fbfaff;
-  background: linear-gradient(135deg, #6558b8, #806ddb);
+  background: linear-gradient(135deg, #5949ac, #6453bb);
   border: 1px solid rgba(206, 194, 255, 0.2);
   border-bottom-right-radius: 5px;
   box-shadow: 0 8px 24px rgba(105, 84, 212, 0.16);
@@ -913,10 +917,10 @@ html[data-theme='light'] .welcome h2 span {
 }
 .message code {
   padding: 2px 5px;
-  color: #cbbfff;
+  color: var(--code-ink);
   font-family: Consolas, 'Courier New', monospace;
   font-size: 0.9em;
-  background: rgba(152, 132, 255, 0.12);
+  background: var(--code-bg);
   border-radius: 4px;
 }
 .message pre code {
@@ -935,9 +939,12 @@ html[data-theme='light'] .welcome h2 span {
   display: block;
   margin-top: 5px;
   color: var(--subtle);
-  font-size: 8px;
-  line-height: 1;
-  opacity: 0.78;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.message.user .timestamp {
+  color: #eee9ff;
 }
 .copy-btn {
   position: absolute;
@@ -1141,7 +1148,7 @@ html[data-theme='light'] .welcome h2 span {
   place-items: center;
   color: #fcfbff;
   cursor: pointer;
-  background: linear-gradient(145deg, #9d89ff, #7762dc);
+  background: linear-gradient(145deg, var(--violet-bright), #5140b5);
   border: 1px solid rgba(218, 210, 255, 0.24);
   border-radius: 11px;
   box-shadow: 0 5px 16px rgba(120, 97, 223, 0.23);
@@ -1366,6 +1373,11 @@ html[data-theme='light'] .orbit-core {
 }
 html[data-theme='light'] .message.user {
   color: white;
+}
+html[data-theme='light'] .search-toggle.active {
+  color: #49378f;
+  background: #eee9ff;
+  border-color: #cfc6f2;
 }
 html[data-theme='light'] .message.error {
   color: #792d38;
