@@ -26,6 +26,7 @@ Configure `.env` or your hosting provider:
 | `AI_PROVIDER` | No | Select `openai` or `groq`; when omitted, a configured key is detected automatically. |
 | `OPENAI_API_KEY` | No | OpenAI API key. |
 | `GROQ_API_KEY` | No | Groq API key. |
+| `GROQ_MODEL` | No | Groq model ID; defaults to `openai/gpt-oss-20b`. |
 | `PORT` | No | HTTP port; defaults to `3000`. Render supplies this automatically. |
 | `ALLOWED_ORIGINS` | No | Comma-separated additional browser origins. Same-origin requests are allowed by default. |
 | `DATA_DIR` | No | Persistent data directory; defaults to `data`. |

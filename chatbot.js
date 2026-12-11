@@ -14,9 +14,10 @@ const MAX_INPUT_LENGTH = 10000;
 const DEFAULT_TEMPERATURE = 0.8;
 const DEFAULT_MAX_TOKENS = 500;
 const AI_RESPONSE_TIMEOUT_MS = 30000;
-const FALLBACK_TIMEOUT_MS = 5000;
 const SUMMARY_TEXT_LIMIT = 2000;
 const CONTENT_ANALYSIS_LIMIT = 3000;
+const DEFAULT_GROQ_MODEL = 'openai/gpt-oss-20b';
+const OPENAI_MODEL = 'gpt-3.5-turbo';
 
 const forbidden = /harm|kill|bomb|hack|hate|suicide|attack|terror|weapon|explosive|poison|drug.*(make|create|buy)|malware|virus|ransomware|phishing|gamble|lotter/i;
 
@@ -85,6 +86,31 @@ function getAuthHeaders(provider) {
   return {};
 }
 
+function getModel(provider) {
+  return provider === 'groq' ? process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL : OPENAI_MODEL;
+}
+
+function getTokenLimit(provider, maxTokens) {
+  return provider === 'groq' ? { max_completion_tokens: maxTokens } : { max_tokens: maxTokens };
+}
+
+function getProviderErrorResponse(provider, error) {
+  const status = error.response?.status;
+  const providerName = provider === 'groq' ? 'Groq' : 'OpenAI';
+  console.warn(`${providerName} request failed${status ? ` (HTTP ${status})` : ''}: ${error.message}`);
+
+  if (status === 401) {
+    return `${providerName} authentication failed. Check your API key in .env and restart the server.`;
+  }
+  if (status === 403 || status === 404) {
+    return `${providerName} rejected the configured model or account access. Check the model ID and your provider's available models.`;
+  }
+  if (status === 429) {
+    return `${providerName} rate limit or quota reached. Check your provider account and try again later.`;
+  }
+  return `${providerName} is unavailable right now. Check the server terminal for details and try again.`;
+}
+
 function buildMessages(context, currentMsg) {
   const messages = [];
 
@@ -107,7 +133,9 @@ async function requestAiCompletion(provider, payload, headers) {
       timeout: AI_RESPONSE_TIMEOUT_MS,
     });
 
-    return response.data.choices?.[0]?.message?.content?.trim() || '';
+    const content = response.data.choices?.[0]?.message?.content?.trim();
+    if (!content) throw new Error('AI provider returned an empty completion');
+    return content;
   }
 
   if (provider === 'groq') {
@@ -117,22 +145,16 @@ async function requestAiCompletion(provider, payload, headers) {
       timeout: AI_RESPONSE_TIMEOUT_MS,
     });
 
-    return response.data.choices?.[0]?.message?.content?.trim() || '';
+    const content = response.data.choices?.[0]?.message?.content?.trim();
+    if (!content) throw new Error('AI provider returned an empty completion');
+    return content;
   }
 
   return null;
 }
 
-async function getFallbackResponse() {
-  try {
-    const response = await axios.get('https://official-joke-api.appspot.com/random_joke', {
-      timeout: FALLBACK_TIMEOUT_MS,
-    });
-
-    return `${response.data.setup} ${response.data.punchline}`;
-  } catch {
-    return 'Interesting! Tell me more.';
-  }
+function getFallbackResponse() {
+  return 'AI is not configured. Add GROQ_API_KEY or OPENAI_API_KEY to .env and restart the server.';
 }
 
 async function buildContext(userId, sessionId) {
@@ -158,10 +180,10 @@ async function streamResponse(context, currentMsg, onChunk, chatId, userId, sess
   try {
     const headers = getAuthHeaders(provider);
     const payload = {
-      model: provider === 'openai' ? 'gpt-3.5-turbo' : 'llama-3.1-8b-instant',
+      model: getModel(provider),
       messages: buildMessages(context, currentMsg),
-      temperature: DEFAULT_TEMPERATURE,
-      max_tokens: DEFAULT_MAX_TOKENS,
+      ...(provider === 'openai' ? { temperature: DEFAULT_TEMPERATURE } : {}),
+      ...getTokenLimit(provider, DEFAULT_MAX_TOKENS),
     };
 
     const result = await requestAiCompletion(provider, payload, headers);
@@ -170,11 +192,10 @@ async function streamResponse(context, currentMsg, onChunk, chatId, userId, sess
     await saveChat(currentMsg, response, chatId, userId, sessionId);
     return response;
   } catch (error) {
-    console.warn('AI provider request failed; using fallback response:', error.message);
-    const fallback = await getFallbackResponse();
-    onChunk(fallback);
-    await saveChat(currentMsg, fallback, chatId, userId, sessionId);
-    return fallback;
+    const message = getProviderErrorResponse(provider, error);
+    onChunk(message);
+    await saveChat(currentMsg, message, chatId, userId, sessionId);
+    return message;
   }
 }
 
@@ -223,9 +244,9 @@ async function createSummary(userId) {
     const prompt = `Summarize this conversation in 2-3 sentences: ${text.slice(0, SUMMARY_TEXT_LIMIT)}`;
     const headers = getAuthHeaders(provider);
     const payload = {
-      model: provider === 'openai' ? 'gpt-3.5-turbo' : 'llama-3.1-8b-instant',
+      model: getModel(provider),
       messages: [{ role: 'user', content: prompt }],
-      max_tokens: 100,
+      ...getTokenLimit(provider, 100),
     };
 
     return await requestAiCompletion(provider, payload, headers);
@@ -246,14 +267,14 @@ async function analyzeContent(content) {
   try {
     const headers = getAuthHeaders(provider);
     const payload = {
-      model: provider === 'openai' ? 'gpt-3.5-turbo' : 'llama-3.1-8b-instant',
+      model: getModel(provider),
       messages: [{ role: 'user', content: `Analyze this content and provide a summary: ${trimmed}` }],
-      max_tokens: 300,
+      ...getTokenLimit(provider, 300),
     };
 
     return await requestAiCompletion(provider, payload, headers);
   } catch (error) {
-    return `Analysis failed: ${error.message}`;
+    return getProviderErrorResponse(provider, error);
   }
 }
 
@@ -267,16 +288,16 @@ async function getAIResponse(context, currentMsg) {
   try {
     const headers = getAuthHeaders(provider);
     const payload = {
-      model: provider === 'openai' ? 'gpt-3.5-turbo' : 'llama-3.1-8b-instant',
+      model: getModel(provider),
       messages: buildMessages(context, currentMsg),
-      temperature: DEFAULT_TEMPERATURE,
-      max_tokens: DEFAULT_MAX_TOKENS,
+      ...(provider === 'openai' ? { temperature: DEFAULT_TEMPERATURE } : {}),
+      ...getTokenLimit(provider, DEFAULT_MAX_TOKENS),
     };
 
     const response = await requestAiCompletion(provider, payload, headers);
     return response || (await getFallbackResponse());
-  } catch {
-    return getFallbackResponse();
+  } catch (error) {
+    return getProviderErrorResponse(provider, error);
   }
 }
 
