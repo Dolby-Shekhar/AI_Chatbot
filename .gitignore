@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+.github/modernize/
+
+# Environment
+.env
+.env.local
+.env.*
+!.env.example
+
+# Database
+db.json
+data/db.json
+data/app.db
+
+# Test data
+tmp-test-data/
+tmp-test-data-chatbot/
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+*.swp
+*.swo
+

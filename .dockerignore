@@ -1,0 +1,9 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+data
+tmp-test-data
+tmp-test-data-chatbot
+npm-debug.log*
