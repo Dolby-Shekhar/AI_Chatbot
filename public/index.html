@@ -1,562 +1,407 @@
-<!DOCTYPE html>
-<html>
-<head>
-  <title>AI Chatbot Pro</title>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A private, self-hosted AI chatbot with saved conversations.">
-  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    /* CSS Variables for theming */
-    :root {
-      --bg-primary: #0f0f23;
-      --bg-secondary: #1a1a2e;
-      --bg-tertiary: #252542;
-      --bg-hover: #2d2d4a;
-      --accent-primary: #6366f1;
-      --accent-secondary: #8b5cf6;
-      --accent-glow: rgba(99, 102, 241, 0.4);
-      --text-primary: #f1f5f9;
-      --text-secondary: #94a3b8;
-      --text-muted: #64748b;
-      --success: #10b981;
-      --error: #ef4444;
-      --warning: #f59e0b;
-      --border: rgba(255, 255, 255, 0.08);
-      --shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
-      --radius-sm: 8px;
-      --radius-md: 12px;
-      --radius-lg: 16px;
-    }
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b0c12" />
+    <meta name="description" content="A private, thoughtful space to explore ideas with AI." />
+    <title>Luma — AI Workspace</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+        <a class="brand" href="/" aria-label="Luma AI home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <path
+                d="M20 3.5 23.8 15l11.7 5-11.7 4.1L20 36.5l-4.1-12.4L4 20l11.9-5L20 3.5Z"
+                fill="currentColor"
+              />
+              <path
+                d="m31.5 3 .9 3.1 3.1 1-3.1 1-.9 3.1-1-3.1-3.1-1 3.1-1 1-3.1Z"
+                fill="currentColor"
+                opacity=".65"
+              />
+            </svg>
+          </span>
+          <span class="brand-copy"><strong>luma</strong><small>YOUR AI SPACE</small></span>
+        </a>
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+        <button class="new-chat-button" type="button" onclick="newSession()">
+          <span class="new-chat-icon" aria-hidden="true">+</span>
+          <span>New conversation</span>
+          <kbd>Ctrl N</kbd>
+        </button>
 
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #0f0f23 100%);
-      background-attachment: fixed;
-      color: var(--text-primary);
-      min-height: 100vh;
-      overflow-x: hidden;
-    }
+        <div class="sidebar-section-heading">
+          <span>YOUR SPACE</span>
+          <span class="section-spark" aria-hidden="true">✦</span>
+        </div>
+        <button class="nav-link active" type="button" aria-current="page">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M5 5.75A2.75 2.75 0 0 1 7.75 3h8.5A2.75 2.75 0 0 1 19 5.75v8.5A2.75 2.75 0 0 1 16.25 17H10l-5 4V5.75Z"
+            />
+            <path d="M8.5 8.5h7M8.5 12h5" />
+          </svg>
+          <span>Conversations</span>
+        </button>
 
-    /* Animated background pattern */
-    body::before {
-      content: '';
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: 
-        radial-gradient(circle at 20% 80%, rgba(99, 102, 241, 0.1) 0%, transparent 50%),
-        radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.1) 0%, transparent 50%),
-        radial-gradient(circle at 40% 40%, rgba(99, 102, 241, 0.05) 0%, transparent 30%);
-      pointer-events: none;
-      z-index: -1;
-    }
+        <div class="sessions-heading">
+          <span>RECENT</span>
+          <span class="session-count" id="session-count">0</span>
+        </div>
+        <div class="sessions-list" id="sessions" aria-label="Your conversations"></div>
+        <div class="sidebar-empty" id="sessions-empty">Your conversations will appear here.</div>
 
-    .container {
-      max-width: 900px;
-      margin: 0 auto;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      height: 100vh;
-      gap: 12px;
-    }
+        <div class="sidebar-spacer"></div>
 
-    /* Header */
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 16px 20px;
-      background: rgba(26, 26, 46, 0.8);
-      backdrop-filter: blur(12px);
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow);
-    }
+        <section class="account-card" aria-label="Account">
+          <div class="account-heading">
+            <span class="account-avatar" aria-hidden="true">L</span>
+            <span class="account-copy">
+              <strong id="auth-status">Anonymous mode</strong>
+              <small>Private workspace</small>
+            </span>
+            <button
+              class="icon-button logout-button"
+              id="logout-btn"
+              type="button"
+              onclick="logoutUser()"
+              style="display: none"
+              aria-label="Sign out"
+              title="Sign out"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M10 17l5-5-5-5M15 12H3m9-7h5a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5" />
+              </svg>
+            </button>
+          </div>
+          <form
+            class="auth-form"
+            id="auth-form"
+            onsubmit="
+              event.preventDefault();
+              loginUser();
+            "
+          >
+            <label class="sr-only" for="auth-username">Username</label>
+            <input
+              id="auth-username"
+              placeholder="Username"
+              autocomplete="username"
+              maxlength="32"
+            />
+            <label class="sr-only" for="auth-password">Password</label>
+            <input
+              id="auth-password"
+              type="password"
+              placeholder="Password"
+              autocomplete="current-password"
+            />
+            <div class="auth-actions">
+              <button type="button" class="auth-link" onclick="registerUser()">
+                Create account
+              </button>
+              <button type="submit" class="auth-login">
+                Sign in <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </form>
+        </section>
 
-    h1 {
-      font-size: 1.4rem;
-      font-weight: 600;
-      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-    }
+        <div class="sidebar-footer">
+          <span class="privacy-indicator" aria-hidden="true"></span>
+          <span>Your chats stay yours</span>
+        </div>
+      </aside>
 
-    .header-left {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+      <button
+        class="sidebar-scrim"
+        id="sidebar-scrim"
+        type="button"
+        aria-label="Close navigation"
+        tabindex="-1"
+      ></button>
 
-    .header-buttons {
-      display: flex;
-      gap: 8px;
-    }
+      <main class="main-panel">
+        <header class="topbar">
+          <div class="topbar-leading">
+            <button
+              class="icon-button menu-button"
+              id="menu-toggle"
+              type="button"
+              aria-label="Open navigation"
+              aria-expanded="false"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+            </button>
+            <div class="conversation-title">
+              <span class="eyebrow">YOUR SPACE <span aria-hidden="true">/</span> CHAT</span>
+              <h1 id="active-session-name">A fresh start</h1>
+            </div>
+          </div>
+          <div class="topbar-actions">
+            <div class="connection-pill" id="connection-status" aria-live="polite">
+              <span class="connection-dot" aria-hidden="true"></span>
+              <span class="status-text">Connecting...</span>
+            </div>
+            <span class="topbar-divider" aria-hidden="true"></span>
+            <button
+              class="icon-button"
+              type="button"
+              onclick="showHistory()"
+              title="Conversation details"
+              aria-label="Conversation details"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18.5v-13Z"
+                />
+                <path d="M8 8h8M8 12h8M8 16h4" />
+              </svg>
+            </button>
+            <button
+              class="icon-button"
+              type="button"
+              onclick="clearChat()"
+              title="Clear conversation"
+              aria-label="Clear conversation"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5" />
+              </svg>
+            </button>
+            <button
+              class="icon-button"
+              type="button"
+              onclick="exportChats()"
+              title="Export conversations"
+              aria-label="Export conversations"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2" />
+              </svg>
+            </button>
+            <button
+              class="icon-button theme-button"
+              type="button"
+              onclick="toggleDark()"
+              title="Switch appearance"
+              aria-label="Switch appearance"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z" />
+                <path d="m17.5 3 .6 1.9L20 5.5l-1.9.6-.6 1.9-.6-1.9-1.9-.6 1.9-.6.6-1.9Z" />
+              </svg>
+            </button>
+          </div>
+        </header>
 
-    .auth-panel {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      padding: 16px 20px;
-      background: rgba(26, 26, 46, 0.75);
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow);
-      margin-top: 12px;
-    }
+        <section class="conversation-area" aria-label="Chat conversation">
+          <div class="conversation-scroll" id="conversation-scroll">
+            <section class="welcome" id="welcome">
+              <div class="welcome-orbit" aria-hidden="true">
+                <span class="orbit orbit-one"></span>
+                <span class="orbit orbit-two"></span>
+                <span class="orbit-core"
+                  ><svg viewBox="0 0 40 40" fill="none">
+                    <path
+                      d="M20 3.5 23.8 15l11.7 5-11.7 4.1L20 36.5l-4.1-12.4L4 20l11.9-5L20 3.5Z"
+                      fill="currentColor"
+                    /></svg
+                ></span>
+                <span class="orbit-star star-one">✦</span>
+                <span class="orbit-star star-two">✧</span>
+              </div>
+              <p class="welcome-kicker">A LITTLE SPACE TO THINK BIG</p>
+              <h2>Good ideas start<br />with <span>a conversation.</span></h2>
+              <p class="welcome-copy">
+                Ask a question, untangle a thought, or dream up something new.<br
+                  class="desktop-break"
+                />
+                Your next bright idea is one message away.
+              </p>
+              <div class="prompt-grid" aria-label="Try asking">
+                <button
+                  class="prompt-card"
+                  type="button"
+                  onclick="usePrompt('Help me plan my week with focus and balance')"
+                >
+                  <span class="prompt-icon prompt-violet" aria-hidden="true">✳</span>
+                  <span
+                    ><strong>Find my focus</strong><small>Plan a calmer, clearer week</small></span
+                  >
+                  <span class="prompt-arrow" aria-hidden="true">↗</span>
+                </button>
+                <button
+                  class="prompt-card"
+                  type="button"
+                  onclick="usePrompt('Explain a complex idea in a simple way')"
+                >
+                  <span class="prompt-icon prompt-blue" aria-hidden="true">⌘</span>
+                  <span
+                    ><strong>Make it make sense</strong
+                    ><small>Learn something new, simply</small></span
+                  >
+                  <span class="prompt-arrow" aria-hidden="true">↗</span>
+                </button>
+                <button
+                  class="prompt-card"
+                  type="button"
+                  onclick="usePrompt('Give me a fresh creative idea for a project')"
+                >
+                  <span class="prompt-icon prompt-amber" aria-hidden="true">✧</span>
+                  <span
+                    ><strong>Think differently</strong><small>Get unstuck and create</small></span
+                  >
+                  <span class="prompt-arrow" aria-hidden="true">↗</span>
+                </button>
+              </div>
+              <p class="welcome-note">
+                <span aria-hidden="true">✦</span> Curious minds are always welcome here.
+              </p>
+            </section>
 
-    .auth-status {
-      color: var(--text-secondary);
-      font-size: 0.95rem;
-      width: 100%;
-      max-width: 480px;
-    }
+            <div id="chat" class="chat-messages" aria-live="polite" aria-relevant="additions"></div>
+            <div class="typing-indicator" id="typing" style="display: none" aria-live="polite">
+              <span class="typing-avatar" aria-hidden="true">✦</span>
+              <span id="typing-label">Luma is thinking</span>
+              <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            </div>
+          </div>
 
-    .auth-form {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      width: 100%;
-      max-width: 520px;
-    }
-
-    .auth-form input {
-      flex: 1;
-      min-width: 140px;
-      padding: 12px 14px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      background: var(--bg-tertiary);
-      color: var(--text-primary);
-    }
-
-    .auth-form button {
-      min-width: 100px;
-    }
-
-    /* Connection Status */
-    .status {
-      font-size: 0.75rem;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: 20px;
-      background: rgba(0, 0, 0, 0.3);
-    }
-
-    .status.connected { color: var(--success); }
-    .status.disconnected { color: var(--error); }
-    .status.connecting { color: var(--warning); }
-
-    .status-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: currentColor;
-      animation: pulse-dot 2s infinite;
-    }
-
-    @keyframes pulse-dot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.5; transform: scale(0.8); }
-    }
-
-    /* Buttons */
-    button {
-      padding: 10px 16px;
-      border: none;
-      border-radius: var(--radius-md);
-      cursor: pointer;
-      font-size: 0.875rem;
-      font-weight: 500;
-      transition: all 0.2s ease;
-      background: var(--bg-tertiary);
-      color: var(--text-primary);
-    }
-
-    button:hover {
-      background: var(--bg-hover);
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-    }
-
-    .btn-primary {
-      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-      color: white;
-      box-shadow: 0 4px 16px var(--accent-glow);
-    }
-
-    .btn-primary:hover {
-      background: linear-gradient(135deg, var(--accent-secondary), var(--accent-primary));
-      box-shadow: 0 6px 24px var(--accent-glow);
-    }
-
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--border);
-    }
-
-    .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.15);
-    }
-
-    .btn-icon {
-      padding: 10px;
-      font-size: 1.1rem;
-      width: 40px;
-      height: 40px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    /* Sessions */
-    .sessions-bar {
-      display: flex;
-      gap: 8px;
-      padding: 12px 16px;
-      overflow-x: auto;
-      background: rgba(26, 26, 46, 0.6);
-      backdrop-filter: blur(8px);
-      border-radius: var(--radius-md);
-      border: 1px solid var(--border);
-    }
-
-    .session-tag {
-      padding: 8px 16px;
-      background: var(--bg-tertiary);
-      border-radius: 20px;
-      font-size: 0.8rem;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      border: 1px solid transparent;
-    }
-
-    .session-tag:hover {
-      background: var(--bg-hover);
-      border-color: var(--accent-primary);
-    }
-
-    .session-tag.active {
-      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-      color: white;
-      box-shadow: 0 2px 12px var(--accent-glow);
-    }
-
-    /* Tools */
-    .tools {
-      display: flex;
-      gap: 6px;
-      padding: 12px 16px;
-      background: rgba(26, 26, 46, 0.6);
-      backdrop-filter: blur(8px);
-      border-radius: var(--radius-md);
-      border: 1px solid var(--border);
-    }
-
-    .tools button {
-      background: transparent;
-      border: 1px solid var(--border);
-    }
-
-    .tools button:hover {
-      background: var(--bg-tertiary);
-      border-color: var(--accent-primary);
-    }
-
-    #file-input { display: none; }
-
-    /* Chat Area */
-    #chat {
-      flex: 1;
-      overflow-y: auto;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      background: rgba(26, 26, 46, 0.4);
-      backdrop-filter: blur(8px);
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--border);
-    }
-
-    .message {
-      max-width: 75%;
-      padding: 14px 18px;
-      border-radius: var(--radius-lg);
-      line-height: 1.6;
-      font-size: 0.95rem;
-      animation: message-in 0.3s ease;
-      position: relative;
-    }
-
-    @keyframes message-in {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .message.user {
-      align-self: flex-end;
-      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-      color: white;
-      border-bottom-right-radius: 4px;
-      box-shadow: 0 4px 16px var(--accent-glow);
-    }
-
-    .message.ai {
-      align-self: flex-start;
-      background: var(--bg-tertiary);
-      border: 1px solid var(--border);
-      border-bottom-left-radius: 4px;
-    }
-
-    .message.error {
-      background: linear-gradient(135deg, #dc2626, #b91c1c);
-      color: white;
-    }
-
-    .message code {
-      background: rgba(0, 0, 0, 0.4);
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-family: 'JetBrains Mono', 'Fira Code', monospace;
-      font-size: 0.85em;
-    }
-
-    .message pre {
-      background: rgba(0, 0, 0, 0.5);
-      padding: 14px;
-      border-radius: var(--radius-sm);
-      overflow-x: auto;
-      margin: 10px 0;
-      border: 1px solid var(--border);
-    }
-
-    .message pre code {
-      background: transparent;
-      padding: 0;
-      font-family: 'JetBrains Mono', 'Fira Code', monospace;
-      font-size: 0.85rem;
-      line-height: 1.5;
-    }
-
-    /* Timestamps */
-    .timestamp {
-      font-size: 0.7rem;
-      opacity: 0.6;
-      margin-right: 8px;
-    }
-
-    /* Copy button */
-    .copy-btn {
-      background: transparent;
-      border: none;
-      padding: 4px 8px;
-      cursor: pointer;
-      opacity: 0.4;
-      font-size: 0.8rem;
-      transition: all 0.2s;
-    }
-
-    .copy-btn:hover { opacity: 1; }
-
-    /* Typing Indicator */
-    .typing {
-      display: flex;
-      gap: 5px;
-      padding: 14px 18px;
-      background: var(--bg-tertiary);
-      border-radius: var(--radius-lg);
-      align-self: flex-start;
-      border: 1px solid var(--border);
-    }
-
-    .typing span {
-      width: 10px;
-      height: 10px;
-      background: var(--accent-primary);
-      border-radius: 50%;
-      animation: bounce 1.4s infinite ease-in-out;
-    }
-
-    .typing span:nth-child(1) { animation-delay: -0.32s; }
-    .typing span:nth-child(2) { animation-delay: -0.16s; }
-    .typing span:nth-child(3) { animation-delay: 0s; }
-
-    @keyframes bounce {
-      0%, 80%, 100% { transform: scale(0); }
-      40% { transform: scale(1); }
-    }
-
-    /* Input Area */
-    .input-area {
-      display: flex;
-      gap: 12px;
-      padding: 16px 20px;
-      background: rgba(26, 26, 46, 0.8);
-      backdrop-filter: blur(12px);
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--border);
-      box-shadow: var(--shadow);
-    }
-
-    .input-area input {
-      flex: 1;
-      padding: 14px 18px;
-      border: none;
-      border-radius: var(--radius-md);
-      background: var(--bg-tertiary);
-      color: var(--text-primary);
-      font-size: 1rem;
-      border: 1px solid transparent;
-      transition: all 0.2s ease;
-    }
-
-    .input-area input:focus {
-      outline: none;
-      border-color: var(--accent-primary);
-      box-shadow: 0 0 0 3px var(--accent-glow);
-    }
-
-    .input-area input::placeholder {
-      color: var(--text-muted);
-    }
-
-    .input-area button {
-      padding: 14px 28px;
-      font-size: 1rem;
-    }
-
-    /* Voice Status */
-    .voice-status {
-      position: fixed;
-      bottom: 100px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-      color: white;
-      padding: 12px 24px;
-      border-radius: 30px;
-      font-size: 0.9rem;
-      z-index: 1000;
-      box-shadow: 0 8px 32px var(--accent-glow);
-      animation: pulse 1.5s infinite;
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.7; }
-    }
-
-    /* Emoji Picker */
-    .emoji-picker {
-      position: fixed;
-      bottom: 100px;
-      right: 20px;
-      background: var(--bg-secondary);
-      border-radius: var(--radius-md);
-      padding: 12px;
-      display: grid;
-      grid-template-columns: repeat(8, 1fr);
-      gap: 4px;
-      max-width: 280px;
-      z-index: 1000;
-      box-shadow: var(--shadow);
-      border: 1px solid var(--border);
-    }
-
-    .emoji-picker span {
-      cursor: pointer;
-      font-size: 1.3rem;
-      padding: 6px;
-      border-radius: 6px;
-      transition: all 0.15s;
-    }
-
-    .emoji-picker span:hover {
-      background: var(--bg-hover);
-      transform: scale(1.2);
-    }
-
-    /* Scrollbar */
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: var(--bg-hover); border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: var(--accent-primary); }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <header>
-      <div class="header-left">
-        <h1>✨ AI Chatbot Pro</h1>
-        <span id="connection-status" class="status connected">
-          <span class="status-dot"></span>
-          <span class="status-text">Online</span>
-        </span>
-      </div>
-      <div class="header-buttons">
-        <button class="btn-secondary" onclick="toggleDark()" title="Toggle Theme">🎨</button>
-        <button class="btn-secondary" onclick="showHistory()" title="History">📜</button>
-        <button class="btn-secondary" onclick="exportChats()" title="Export">📥</button>
-      </div>
-    </header>
-
-    <div class="auth-panel">
-      <div class="auth-status" id="auth-status">Anonymous mode</div>
-      <form class="auth-form" id="auth-form" onsubmit="event.preventDefault(); loginUser();">
-        <input id="auth-username" placeholder="Username" autocomplete="username">
-        <input id="auth-password" type="password" placeholder="Password" autocomplete="current-password">
-        <button type="button" class="btn-secondary" onclick="registerUser()">Register</button>
-        <button type="button" class="btn-secondary" onclick="loginUser()">Login</button>
-      </form>
-      <button class="btn-secondary" id="logout-btn" style="display:none;" onclick="logoutUser()">Logout</button>
+          <div class="composer-wrap">
+            <div
+              id="emoji-picker"
+              class="emoji-picker"
+              style="display: none"
+              aria-label="Emoji picker"
+            ></div>
+            <form class="composer" id="composer-form">
+              <label class="sr-only" for="input">Message Luma</label>
+              <textarea
+                id="input"
+                rows="1"
+                maxlength="5000"
+                placeholder="Ask anything, or start with an idea..."
+                autocomplete="off"
+              ></textarea>
+              <div class="composer-toolbar">
+                <div class="composer-tools">
+                  <button
+                    class="tool-button"
+                    type="button"
+                    onclick="document.getElementById('file-input').click()"
+                    title="Attach a file"
+                    aria-label="Attach a file"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="m20.5 11.5-8.7 8.7a5 5 0 0 1-7.1-7.1l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"
+                      />
+                    </svg>
+                  </button>
+                  <input
+                    type="file"
+                    id="file-input"
+                    accept=".txt,.md,.json"
+                    onchange="uploadFile(event)"
+                    hidden
+                  />
+                  <button
+                    class="tool-button search-toggle"
+                    type="button"
+                    id="searchBtn"
+                    onclick="toggleSearch()"
+                    title="Search the web"
+                    aria-label="Search the web"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="10.8" cy="10.8" r="6.8" />
+                      <path
+                        d="m16 16 4.5 4.5M4.6 10.8h12.4M10.8 4.6c1.7 1.7 2.5 3.8 2.5 6.2s-.8 4.5-2.5 6.2c-1.7-1.7-2.5-3.8-2.5-6.2s.8-4.5 2.5-6.2Z"
+                      />
+                    </svg>
+                    <span>Search</span>
+                  </button>
+                  <button
+                    class="tool-button"
+                    type="button"
+                    onclick="toggleVoice()"
+                    title="Voice input"
+                    aria-label="Voice input"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <rect x="9" y="3" width="6" height="12" rx="3" />
+                      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8" />
+                    </svg>
+                  </button>
+                  <button
+                    class="tool-button emoji-toggle"
+                    type="button"
+                    onclick="toggleEmojiPicker()"
+                    title="Add emoji"
+                    aria-label="Add emoji"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M8.5 14.5s1.2 2 3.5 2 3.5-2 3.5-2M9 9.5h.01M15 9.5h.01" />
+                    </svg>
+                  </button>
+                </div>
+                <div class="composer-submit-group">
+                  <span class="send-hint">Enter to send <kbd>↵</kbd></span>
+                  <button
+                    class="send-button"
+                    type="submit"
+                    aria-label="Send message"
+                    title="Send message"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M21 3 10.5 13.5M21 3l-6.7 18-3.8-7.5L3 9.7 21 3Z" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </form>
+            <div class="composer-caption">
+              <span class="privacy-lock" aria-hidden="true">◈</span> Your conversations are private
+              <span class="caption-separator">·</span> Luma can make mistakes
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
 
-    <div class="sessions-bar" id="sessions" style="display:none;"></div>
-
-    <div class="tools">
-      <!-- New session button hidden for privacy -->
-      <button class="btn-secondary btn-icon" onclick="newSession()" title="New Chat (Ctrl+N)" style="display:none;">➕</button>
-      <button class="btn-secondary btn-icon" onclick="document.getElementById('file-input').click()" title="Upload File">📎</button>
-      <button class="btn-secondary btn-icon" id="searchBtn" onclick="toggleSearch()" title="Web Search (Ctrl+K)">🔍</button>
-      <button class="btn-secondary btn-icon" onclick="toggleVoice()" title="Voice Input (Ctrl+M)">🎤</button>
-      <button class="btn-secondary btn-icon" onclick="toggleEmojiPicker()" title="Emoji Picker">😀</button>
-      <button class="btn-secondary btn-icon" onclick="clearChat()" title="Clear Chat (Ctrl+Shift+C)">🗑️</button>
-      <input type="file" id="file-input" accept=".txt,.md,.json" onchange="uploadFile(event)">
+    <div class="voice-status" id="voice-status" style="display: none" role="status">
+      Listening… speak now
     </div>
+    <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+    <dialog class="history-dialog" id="history-dialog">
+      <form method="dialog"><button class="dialog-close" aria-label="Close">×</button></form>
+      <div class="dialog-icon" aria-hidden="true">✦</div>
+      <p class="welcome-kicker">YOUR SPACE</p>
+      <h2>Conversation details</h2>
+      <p class="history-detail" id="history-detail"></p>
+      <button
+        class="dialog-done"
+        type="button"
+        onclick="document.getElementById('history-dialog').close()"
+      >
+        Done
+      </button>
+    </dialog>
 
-    <!-- Emoji Picker (hidden by default) -->
-    <div id="emoji-picker" class="emoji-picker" style="display: none;"></div>
-
-    <!-- Voice Status -->
-    <div id="voice-status" class="voice-status" style="display: none;">🎤 Listening...</div>
-
-    <div id="chat"></div>
-
-    <div class="typing" id="typing" style="display: none;">
-      <span></span><span></span><span></span>
-    </div>
-
-    <div class="input-area">
-      <input id="input" placeholder="Type your message..." onkeypress="if(event.key==='Enter') send()">
-      <button class="btn-primary" onclick="send()">Send</button>
-    </div>
-  </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js"></script>
-  <script src="/chat.js"></script>
-</body>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js"></script>
+    <script src="/chat.js"></script>
+  </body>
 </html>

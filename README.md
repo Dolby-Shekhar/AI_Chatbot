@@ -3,6 +3,9 @@
 A self-hosted chat app with optional OpenAI or Groq responses, saved conversations, JWT
 accounts, file analysis, and web search.
 
+The interface includes a responsive conversation sidebar, animated prompt suggestions,
+light and dark appearance, and a compact composer for search, voice, emoji, and file tools.
+
 ## Requirements
 
 - Node.js 22.13+ or 24+
@@ -20,16 +23,16 @@ Open `http://localhost:3000`. To reload on file changes, run `npm run dev`.
 
 Configure `.env` or your hosting provider:
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| `JWT_SECRET` | Production | Secret for signing account tokens. The app refuses to start in production without it. |
-| `AI_PROVIDER` | No | Select `openai` or `groq`; when omitted, a configured key is detected automatically. |
-| `OPENAI_API_KEY` | No | OpenAI API key. |
-| `GROQ_API_KEY` | No | Groq API key. |
-| `GROQ_MODEL` | No | Groq model ID; defaults to `openai/gpt-oss-20b`. |
-| `PORT` | No | HTTP port; defaults to `3000`. Render supplies this automatically. |
-| `ALLOWED_ORIGINS` | No | Comma-separated additional browser origins. Same-origin requests are allowed by default. |
-| `DATA_DIR` | No | Persistent data directory; defaults to `data`. |
+| Variable          | Required   | Description                                                                              |
+| ----------------- | ---------- | ---------------------------------------------------------------------------------------- |
+| `JWT_SECRET`      | Production | Secret for signing account tokens. The app refuses to start in production without it.    |
+| `AI_PROVIDER`     | No         | Select `openai` or `groq`; when omitted, a configured key is detected automatically.     |
+| `OPENAI_API_KEY`  | No         | OpenAI API key.                                                                          |
+| `GROQ_API_KEY`    | No         | Groq API key.                                                                            |
+| `GROQ_MODEL`      | No         | Groq model ID; defaults to `openai/gpt-oss-20b`.                                         |
+| `PORT`            | No         | HTTP port; defaults to `3000`. Render supplies this automatically.                       |
+| `ALLOWED_ORIGINS` | No         | Comma-separated additional browser origins. Same-origin requests are allowed by default. |
+| `DATA_DIR`        | No         | Persistent data directory; defaults to `data`.                                           |
 
 Never commit `.env` or production credentials. `.env.example` contains placeholders only.
 

@@ -8,6 +8,17 @@ const authStatus = document.getElementById('auth-status');
 const authForm = document.getElementById('auth-form');
 const authLogoutBtn = document.getElementById('logout-btn');
 const connectionStatus = document.getElementById('connection-status');
+const welcomeDiv = document.getElementById('welcome');
+const sessionCount = document.getElementById('session-count');
+const sessionsEmpty = document.getElementById('sessions-empty');
+const activeSessionName = document.getElementById('active-session-name');
+const typingLabel = document.getElementById('typing-label');
+const historyDialog = document.getElementById('history-dialog');
+const historyDetail = document.getElementById('history-detail');
+const sidebarScrim = document.getElementById('sidebar-scrim');
+const menuToggle = document.getElementById('menu-toggle');
+const composerForm = document.getElementById('composer-form');
+const conversationScroll = document.getElementById('conversation-scroll');
 
 let ws = null;
 let jwtToken = localStorage.getItem('chatbot_jwt') || '';
@@ -25,14 +36,7 @@ let autoScroll = true;
 let pendingMessages = [];
 const searchCache = new Map();
 const SEARCH_CACHE_TTL = 5 * 60 * 1000;
-const themeColors = {
-  dark: '#1a1a2e',
-  blue: '#16213e',
-  purple: '#1a1a3e',
-  green: '#0d1f0d',
-  red: '#1f0d0d'
-};
-let currentTheme = localStorage.getItem('chatbot_theme') || 'dark';
+let currentTheme = localStorage.getItem('chatbot_theme') === 'light' ? 'light' : 'dark';
 
 setTheme(currentTheme);
 initApp();
@@ -51,19 +55,24 @@ function getHeaders(useJson = true) {
 function initApp() {
   updateAuthUI();
   saveSession();
+  updateWelcome();
   initWebSocket();
   loadSessions();
 }
 
 function updateAuthUI() {
   if (jwtToken) {
-    authStatus.textContent = 'Signed in as ' + (authUsername || 'authenticated user');
+    authStatus.textContent = authUsername || 'Authenticated user';
     authLogoutBtn.style.display = 'inline-flex';
     authForm.style.display = 'none';
+    document.querySelector('.account-avatar').textContent = (authUsername || 'U')
+      .charAt(0)
+      .toUpperCase();
   } else {
     authStatus.textContent = 'Anonymous mode';
     authLogoutBtn.style.display = 'none';
-    authForm.style.display = 'flex';
+    authForm.style.display = '';
+    document.querySelector('.account-avatar').textContent = 'L';
   }
 }
 
@@ -73,14 +82,14 @@ function saveSession() {
 
 function setConnectionStatus(state) {
   if (!connectionStatus) return;
-  connectionStatus.className = 'status ' + state;
+  connectionStatus.className = 'connection-pill ' + state;
   const label = connectionStatus.querySelector('.status-text');
   if (!label) return;
 
   const labels = {
     connected: 'Online',
     disconnected: 'Offline',
-    connecting: 'Connecting...'
+    connecting: 'Connecting...',
   };
 
   label.textContent = labels[state] || 'Connecting...';
@@ -110,7 +119,7 @@ async function registerUser() {
     const res = await fetch('/api/auth/register', {
       method: 'POST',
       headers: getHeaders(),
-      body: JSON.stringify({ username, password })
+      body: JSON.stringify({ username, password }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Registration failed');
@@ -141,7 +150,7 @@ async function loginUser() {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: getHeaders(),
-      body: JSON.stringify({ username, password })
+      body: JSON.stringify({ username, password }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Login failed');
@@ -192,7 +201,9 @@ function initWebSocket() {
   setConnectionStatus('connecting');
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const tokenParam = jwtToken ? '&token=' + encodeURIComponent(jwtToken) : '';
-  ws = new WebSocket(protocol + '//' + location.host + '?x-user-id=' + encodeURIComponent(userId) + tokenParam);
+  ws = new WebSocket(
+    protocol + '//' + location.host + '?x-user-id=' + encodeURIComponent(userId) + tokenParam
+  );
 
   ws.onmessage = (event) => {
     let data;
@@ -206,6 +217,7 @@ function initWebSocket() {
       appendToLastMessage(data.content);
     } else if (data.type === 'done') {
       typingDiv.style.display = 'none';
+      finishLastMessage();
       playSound();
       if (pendingMessages.length > 0) pendingMessages.shift();
       retryPendingMessages();
@@ -244,8 +256,10 @@ function doSend() {
   const msg = input.value.trim();
   if (!msg) return;
   input.value = '';
+  input.style.height = 'auto';
 
   if (isSearchMode) {
+    addMessage(msg, 'user');
     searchWeb(msg);
     return;
   }
@@ -270,8 +284,9 @@ function send() {
 function toggleSearch() {
   isSearchMode = !isSearchMode;
   const btn = document.getElementById('searchBtn');
-  btn.style.background = isSearchMode ? '#ff6b00' : '';
-  input.placeholder = isSearchMode ? 'Search the web...' : 'Type your message...';
+  btn.classList.toggle('active', isSearchMode);
+  btn.setAttribute('aria-pressed', String(isSearchMode));
+  input.placeholder = isSearchMode ? 'Search the web...' : 'Ask anything, or start with an idea...';
 }
 
 async function searchWeb(query) {
@@ -282,8 +297,11 @@ async function searchWeb(query) {
   }
 
   try {
-    const res = await fetch('/api/search?q=' + encodeURIComponent(query), { headers: getHeaders() });
+    const res = await fetch('/api/search?q=' + encodeURIComponent(query), {
+      headers: getHeaders(),
+    });
     const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Search failed');
     const result = data.result || 'No results found.';
     searchCache.set(query, { result, timestamp: Date.now() });
     addMessage('🔍 ' + result, 'ai');
@@ -293,7 +311,6 @@ async function searchWeb(query) {
 }
 
 async function loadSessions() {
-  setLoading(true);
   try {
     const res = await fetch('/api/sessions', { headers: getHeaders() });
     const data = await res.json();
@@ -303,83 +320,125 @@ async function loadSessions() {
     if (data.active) {
       currentSession = data.active;
       saveSession();
-      loadChats(currentSession);
+      setActiveSessionTitle(data.sessions || [], data.active);
+      await loadChats(currentSession);
     }
   } catch (e) {
     console.error('Load sessions error:', e);
-  } finally {
-    setLoading(false);
   }
+}
+
+async function getSessions() {
+  const res = await fetch('/api/sessions', { headers: getHeaders() });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Unable to load conversations');
+  return data.sessions || [];
+}
+
+function setActiveSessionTitle(sessions, sessionId) {
+  const index = sessions.indexOf(sessionId);
+  activeSessionName.textContent =
+    index < 0 ? 'A fresh start' : `Conversation ${sessions.length - index}`;
 }
 
 function renderSessions(sessions = [], activeSession) {
   sessionsDiv.innerHTML = '';
-  // Keep the session bar hidden to preserve the privacy-first UX.
-  sessionsDiv.style.display = 'none';
+  sessionCount.textContent = String(sessions.length);
+  sessionsEmpty.style.display = sessions.length ? 'none' : 'block';
 
-  if (!sessions || sessions.length === 0) {
-    return;
-  }
-
-  // Session controls remain intentionally hidden; session state is still
-  // maintained in the background for the current user.
-  void activeSession;
+  sessions.forEach((sessionId, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'session-item' + (sessionId === activeSession ? ' active' : '');
+    button.setAttribute('aria-current', sessionId === activeSession ? 'page' : 'false');
+    button.title = `Conversation ${sessions.length - index}`;
+    button.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.75A2.75 2.75 0 0 1 7.75 3h8.5A2.75 2.75 0 0 1 19 5.75v8.5A2.75 2.75 0 0 1 16.25 17H10l-5 4V5.75Z"/></svg>';
+    const label = document.createElement('span');
+    label.className = 'session-label';
+    label.textContent = `Conversation ${sessions.length - index}`;
+    button.appendChild(label);
+    button.addEventListener('click', () => switchSession(sessionId));
+    sessionsDiv.appendChild(button);
+  });
 }
 
 async function newSession() {
-  if (chatDiv.children.length > 0 && !confirm('Start a new chat? This will change the session view.')) {
-    return;
-  }
-  setLoading(true);
   try {
-    const res = await fetch('/api/sessions/new', { method: 'POST', headers: getHeaders(), body: JSON.stringify({}) });
+    const res = await fetch('/api/sessions/new', {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({}),
+    });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed to create session');
     currentSession = data.sessionId;
     saveSession();
     chatDiv.innerHTML = '';
-    loadSessions();
-    addMessage('New session created: ' + data.sessionId, 'ai');
+    conversationScroll.scrollTop = 0;
+    updateWelcome();
+    activeSessionName.textContent = 'A fresh start';
+    await loadSessions();
+    closeSidebar();
+    input.focus();
   } catch (e) {
-    addMessage('New session failed: ' + e.message, 'error');
-  } finally {
-    setLoading(false);
+    showToast('Could not start a new conversation: ' + e.message, true);
   }
 }
 
 async function switchSession(sessionId) {
-  currentSession = sessionId;
-  saveSession();
-  await loadChats(sessionId);
-  loadSessions();
+  try {
+    const res = await fetch('/api/sessions/' + encodeURIComponent(sessionId) + '/activate', {
+      method: 'POST',
+      headers: getHeaders(),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to switch conversation');
+    currentSession = sessionId;
+    saveSession();
+    const sessions = await getSessions();
+    renderSessions(sessions, currentSession);
+    setActiveSessionTitle(sessions, currentSession);
+    await loadChats(sessionId);
+    closeSidebar();
+  } catch (e) {
+    showToast('Could not open that conversation: ' + e.message, true);
+  }
 }
 
 async function loadChats(sid) {
   try {
-    const res = await fetch('/api/chats?session=' + encodeURIComponent(sid), { headers: getHeaders() });
+    const res = await fetch('/api/chats?session=' + encodeURIComponent(sid), {
+      headers: getHeaders(),
+    });
     const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to load conversation');
     chatDiv.innerHTML = '';
+    conversationScroll.scrollTop = 0;
     for (const chat of data.chats || []) {
       addMessage(chat.user, 'user', chat.timestamp);
       addMessage(chat.ai, 'ai', chat.timestamp);
     }
+    updateWelcome();
   } catch (e) {
     console.error('Load chats error:', e);
+    showToast('Could not load conversation history.', true);
   }
 }
 
 async function showHistory() {
-  setLoading(true);
   try {
-    const res = await fetch('/api/chats?session=' + encodeURIComponent(currentSession), { headers: getHeaders() });
+    const res = await fetch('/api/chats?session=' + encodeURIComponent(currentSession), {
+      headers: getHeaders(),
+    });
     const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Unable to load conversation details');
     const count = data.chats?.length || 0;
     const summary = data.summary || 'None';
-    alert('Session: ' + currentSession + '\nMessages: ' + count + '\nSummary: ' + summary);
-  } catch {
-    alert('Error loading history');
-  } finally {
-    setLoading(false);
+    historyDetail.textContent = `${count} ${count === 1 ? 'message' : 'messages'} in this conversation.\n\nSummary: ${summary}`;
+    historyDialog.showModal();
+  } catch (e) {
+    showToast('Could not load conversation details: ' + e.message, true);
   }
 }
 
@@ -388,6 +447,7 @@ async function exportChats() {
   try {
     const res = await fetch('/api/chats/export', { headers: getHeaders() });
     const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Export failed');
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -396,9 +456,10 @@ async function exportChats() {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('Your conversation export is ready.');
   } catch (e) {
-    addMessage('Export error: ' + e.message, 'error');
+    showToast('Export failed: ' + e.message, true);
   } finally {
     setLoading(false);
   }
@@ -410,53 +471,70 @@ async function uploadFile(event) {
   const formData = new FormData();
   formData.append('file', file);
   typingDiv.style.display = 'flex';
-  typingDiv.textContent = 'Analyzing file...';
+  typingLabel.textContent = 'Reading your file';
   try {
-    const res = await fetch('/api/analyze', { method: 'POST', headers: { ...getHeaders(false) }, body: formData });
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { ...getHeaders(false) },
+      body: formData,
+    });
     const data = await res.json();
-    typingDiv.style.display = 'none';
+    if (!res.ok) throw new Error(data.error || 'Upload failed');
     if (data.analysis) {
       addMessage('📄 ' + file.name, 'user');
       addMessage(data.analysis, 'ai');
     } else {
-      addMessage('Error: ' + (data.error || 'Upload failed'), 'error');
+      throw new Error(data.error || 'Upload failed');
     }
   } catch (e) {
+    showToast('File analysis failed: ' + e.message, true);
+  } finally {
     typingDiv.style.display = 'none';
-    addMessage('Upload error: ' + e.message, 'error');
+    typingLabel.textContent = 'Luma is thinking';
+    event.target.value = '';
   }
-  event.target.value = '';
 }
 
 async function clearChat() {
   if (!confirm('Clear all messages in this session? This cannot be undone.')) return;
   try {
-    await fetch('/api/chats/clear?session=' + encodeURIComponent(currentSession), { method: 'POST', headers: getHeaders() });
+    const res = await fetch('/api/chats/clear?session=' + encodeURIComponent(currentSession), {
+      method: 'POST',
+      headers: getHeaders(),
+    });
+    if (!res.ok) throw new Error('Unable to clear this conversation');
     chatDiv.innerHTML = '';
-    addMessage('Chat cleared.', 'ai');
+    conversationScroll.scrollTop = 0;
+    updateWelcome();
+    showToast('Conversation cleared.');
   } catch (e) {
-    addMessage('Error clearing chat: ' + e.message, 'error');
+    showToast('Could not clear this conversation: ' + e.message, true);
   }
 }
 
 function copyMessage(text) {
-  navigator.clipboard.writeText(text).then(() => {
-    addMessage('Copied to clipboard!', 'ai');
-  }).catch(() => {
-    addMessage('Failed to copy', 'error');
-  });
+  navigator.clipboard
+    .writeText(text)
+    .then(() => {
+      showToast('Copied to clipboard.');
+    })
+    .catch(() => {
+      showToast('Could not copy this message.', true);
+    });
 }
 
 function setLoading(loading) {
   if (loading) {
     typingDiv.style.display = 'flex';
-    typingDiv.textContent = 'Loading...';
+    typingLabel.textContent = 'Just a moment';
   } else {
     typingDiv.style.display = 'none';
+    typingLabel.textContent = 'Luma is thinking';
   }
 }
 
 function addMessage(msg, cls = 'ai', timestamp = null) {
+  welcomeDiv.style.display = 'none';
   const div = document.createElement('div');
   div.className = 'message ' + cls;
   let timeStr = timestamp ? formatTime(timestamp) : '';
@@ -467,18 +545,14 @@ function addMessage(msg, cls = 'ai', timestamp = null) {
   const safe = sanitizeHtml(raw);
   div.innerHTML = safe;
   if (cls === 'ai') {
-    const copyBtn = document.createElement('button');
-    copyBtn.className = 'copy-btn';
-    copyBtn.textContent = '📋';
-    copyBtn.title = 'Copy';
-    copyBtn.onclick = () => copyMessage(msg);
-    div.appendChild(copyBtn);
+    addCopyButton(div, msg);
   }
   chatDiv.appendChild(div);
-  if (autoScroll) chatDiv.scrollTop = chatDiv.scrollHeight;
+  if (autoScroll) conversationScroll.scrollTop = conversationScroll.scrollHeight;
 }
 
 function appendToLastMessage(text) {
+  welcomeDiv.style.display = 'none';
   let last = chatDiv.lastElementChild;
   if (!last || !last.classList.contains('ai')) {
     last = document.createElement('div');
@@ -488,7 +562,29 @@ function appendToLastMessage(text) {
   const raw = formatMarkdown((last.textContent || '') + text);
   const safe = sanitizeHtml(raw);
   last.innerHTML = safe;
-  if (autoScroll) chatDiv.scrollTop = chatDiv.scrollHeight;
+  if (autoScroll) conversationScroll.scrollTop = conversationScroll.scrollHeight;
+}
+
+function addCopyButton(message, text) {
+  const copyBtn = document.createElement('button');
+  copyBtn.className = 'copy-btn';
+  copyBtn.type = 'button';
+  copyBtn.textContent = '⧉';
+  copyBtn.title = 'Copy response';
+  copyBtn.setAttribute('aria-label', 'Copy response');
+  copyBtn.onclick = () => copyMessage(text);
+  message.appendChild(copyBtn);
+}
+
+function finishLastMessage() {
+  const last = chatDiv.lastElementChild;
+  if (last && last.classList.contains('ai') && !last.querySelector('.copy-btn')) {
+    addCopyButton(last, last.textContent || '');
+  }
+}
+
+function updateWelcome() {
+  welcomeDiv.style.display = chatDiv.children.length ? 'none' : 'flex';
 }
 
 function sanitizeHtml(html) {
@@ -502,10 +598,7 @@ function sanitizeHtml(html) {
 
 function formatMarkdown(text) {
   if (!text) return '';
-  let html = text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  let html = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   html = html
     .replace(/^### (.*$)/gm, '<h3>$1</h3>')
     .replace(/^## (.*$)/gm, '<h2>$1</h2>')
@@ -515,7 +608,10 @@ function formatMarkdown(text) {
     .replace(/\*(.*?)\*/g, '<em>$1</em>')
     .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
     .replace(/`(.*?)`/g, '<code>$1</code>')
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(
+      /\[([^\]]+)\]\(([^)]+)\)/g,
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+    )
     .replace(/^- (.*$)/gm, '<li>$1</li>')
     .replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>')
     .replace(/\n/g, '<br>');
@@ -523,16 +619,41 @@ function formatMarkdown(text) {
 }
 
 function setTheme(theme) {
-  currentTheme = theme;
-  localStorage.setItem('chatbot_theme', theme);
-  document.body.style.background = themeColors[theme] || themeColors.dark;
+  currentTheme = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = currentTheme;
+  localStorage.setItem('chatbot_theme', currentTheme);
 }
 
 function toggleDark() {
-  const themes = Object.keys(themeColors);
-  const idx = themes.indexOf(currentTheme);
-  const nextTheme = themes[(idx + 1) % themes.length];
-  setTheme(nextTheme);
+  setTheme(currentTheme === 'dark' ? 'light' : 'dark');
+  showToast(`${currentTheme === 'dark' ? 'Dark' : 'Light'} appearance enabled.`);
+}
+
+function usePrompt(prompt) {
+  input.value = prompt;
+  input.focus();
+  input.dispatchEvent(new Event('input'));
+}
+
+function showToast(message, isError = false) {
+  const region = document.getElementById('toast-region');
+  const toast = document.createElement('div');
+  toast.className = 'toast' + (isError ? ' error' : '');
+  toast.textContent = message;
+  region.appendChild(toast);
+  window.setTimeout(() => toast.remove(), 3500);
+}
+
+function toggleSidebar() {
+  const open = document.body.classList.toggle('sidebar-open');
+  menuToggle.setAttribute('aria-expanded', String(open));
+  menuToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+}
+
+function closeSidebar() {
+  document.body.classList.remove('sidebar-open');
+  menuToggle.setAttribute('aria-expanded', 'false');
+  menuToggle.setAttribute('aria-label', 'Open navigation');
 }
 
 function playSound() {
@@ -574,6 +695,7 @@ window.uploadFile = uploadFile;
 window.toggleDark = toggleDark;
 window.toggleEmojiPicker = toggleEmojiPicker;
 window.insertEmoji = insertEmoji;
+window.usePrompt = usePrompt;
 window.registerUser = registerUser;
 window.loginUser = loginUser;
 window.logoutUser = logoutUser;
@@ -588,8 +710,10 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     toggleSearch();
   }
-  if (e.key === 'Escape' && isSearchMode) {
-    toggleSearch();
+  if (e.key === 'Escape') {
+    if (isSearchMode) toggleSearch();
+    closeSidebar();
+    if (historyDialog.open) historyDialog.close();
   }
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'c') {
     e.preventDefault();
@@ -601,10 +725,25 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-document.body.style.background = themeColors[currentTheme] || themeColors.dark;
+menuToggle.addEventListener('click', toggleSidebar);
+sidebarScrim.addEventListener('click', closeSidebar);
+composerForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  send();
+});
+input.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    send();
+  }
+});
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 190) + 'px';
+});
 
-chatDiv.addEventListener('scroll', () => {
-  const { scrollTop, scrollHeight, clientHeight } = chatDiv;
+conversationScroll.addEventListener('scroll', () => {
+  const { scrollTop, scrollHeight, clientHeight } = conversationScroll;
   autoScroll = scrollTop + clientHeight >= scrollHeight - 50;
 });
 
@@ -667,7 +806,59 @@ function toggleVoice() {
   }
 }
 
-const emojis = ['😀','😂','😊','😍','🤔','😎','😭','😡','👍','👎','❤️','🎉','🔥','💯','✨','👏','🙌','💪','🤝','🙏','👋','🚗','🐕','🍕','🍔','🍟','🌮','🍺','☕','⚽','🏀','🎮','🎵','📱','💻','🔧','🚀','⭐','🌙','☀️','🌈','💧','❄️','🔥','💰','🏆','🎯','📚','💡','🔒','🌐'];
+const emojis = [
+  '😀',
+  '😂',
+  '😊',
+  '😍',
+  '🤔',
+  '😎',
+  '😭',
+  '😡',
+  '👍',
+  '👎',
+  '❤️',
+  '🎉',
+  '🔥',
+  '💯',
+  '✨',
+  '👏',
+  '🙌',
+  '💪',
+  '🤝',
+  '🙏',
+  '👋',
+  '🚗',
+  '🐕',
+  '🍕',
+  '🍔',
+  '🍟',
+  '🌮',
+  '🍺',
+  '☕',
+  '⚽',
+  '🏀',
+  '🎮',
+  '🎵',
+  '📱',
+  '💻',
+  '🔧',
+  '🚀',
+  '⭐',
+  '🌙',
+  '☀️',
+  '🌈',
+  '💧',
+  '❄️',
+  '🔥',
+  '💰',
+  '🏆',
+  '🎯',
+  '📚',
+  '💡',
+  '🔒',
+  '🌐',
+];
 
 function toggleEmojiPicker() {
   const picker = document.getElementById('emoji-picker');
