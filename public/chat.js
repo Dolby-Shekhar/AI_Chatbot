@@ -537,13 +537,13 @@ function addMessage(msg, cls = 'ai', timestamp = null) {
   welcomeDiv.style.display = 'none';
   const div = document.createElement('div');
   div.className = 'message ' + cls;
-  let timeStr = timestamp ? formatTime(timestamp) : '';
-  if (cls === 'ai' && timeStr) {
-    timeStr = '<span class="timestamp">' + timeStr + '</span>';
+  const content = document.createElement('div');
+  content.className = 'message-content';
+  content.innerHTML = sanitizeHtml(formatMarkdown(msg));
+  div.appendChild(content);
+  if (cls === 'user' || cls === 'ai') {
+    addTimestamp(div, timestamp || new Date());
   }
-  const raw = (timeStr || '') + formatMarkdown(msg);
-  const safe = sanitizeHtml(raw);
-  div.innerHTML = safe;
   if (cls === 'ai') {
     addCopyButton(div, msg);
   }
@@ -559,9 +559,15 @@ function appendToLastMessage(text) {
     last.className = 'message ai';
     chatDiv.appendChild(last);
   }
-  const raw = formatMarkdown((last.textContent || '') + text);
+  let content = last.querySelector('.message-content');
+  if (!content) {
+    content = document.createElement('div');
+    content.className = 'message-content';
+    last.appendChild(content);
+  }
+  const raw = formatMarkdown((content.textContent || '') + text);
   const safe = sanitizeHtml(raw);
-  last.innerHTML = safe;
+  content.innerHTML = safe;
   if (autoScroll) conversationScroll.scrollTop = conversationScroll.scrollHeight;
 }
 
@@ -578,9 +584,23 @@ function addCopyButton(message, text) {
 
 function finishLastMessage() {
   const last = chatDiv.lastElementChild;
-  if (last && last.classList.contains('ai') && !last.querySelector('.copy-btn')) {
-    addCopyButton(last, last.textContent || '');
+  if (last && last.classList.contains('ai')) {
+    addTimestamp(last, new Date());
+    if (!last.querySelector('.copy-btn')) {
+      addCopyButton(last, last.querySelector('.message-content')?.textContent || '');
+    }
   }
+}
+
+function addTimestamp(message, timestamp) {
+  if (message.querySelector('.timestamp')) return;
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return;
+  const time = document.createElement('time');
+  time.className = 'timestamp';
+  time.dateTime = date.toISOString();
+  time.textContent = formatTime(date);
+  message.appendChild(time);
 }
 
 function updateWelcome() {
