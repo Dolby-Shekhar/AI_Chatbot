@@ -52,6 +52,26 @@ function getHeaders(useJson = true) {
   return headers;
 }
 
+// Fetch wrapper: if the server rejects our saved token (e.g. the JWT secret
+// changed after a deploy), clear it, fall back to anonymous mode, and retry once.
+async function apiFetch(url, options = {}) {
+  const hadToken = Boolean(jwtToken);
+  const res = await fetch(url, options);
+  if (res.status === 401 && hadToken && jwtToken) {
+    jwtToken = '';
+    authUsername = '';
+    localStorage.removeItem('chatbot_jwt');
+    localStorage.removeItem('chatbot_username');
+    updateAuthUI();
+    addMessage('Your session expired. Continuing in anonymous mode — please log in again.', 'ai');
+    reconnectWebSocket();
+    const headers = { ...(options.headers || {}) };
+    delete headers.Authorization;
+    return fetch(url, { ...options, headers });
+  }
+  return res;
+}
+
 function initApp() {
   updateAuthUI();
   saveSession();
@@ -116,7 +136,7 @@ async function registerUser() {
   }
   setLoading(true);
   try {
-    const res = await fetch('/api/auth/register', {
+    const res = await apiFetch('/api/auth/register', {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify({ username, password }),
@@ -147,7 +167,7 @@ async function loginUser() {
   }
   setLoading(true);
   try {
-    const res = await fetch('/api/auth/login', {
+    const res = await apiFetch('/api/auth/login', {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify({ username, password }),
@@ -297,7 +317,7 @@ async function searchWeb(query) {
   }
 
   try {
-    const res = await fetch('/api/search?q=' + encodeURIComponent(query), {
+    const res = await apiFetch('/api/search?q=' + encodeURIComponent(query), {
       headers: getHeaders(),
     });
     const data = await res.json();
@@ -312,7 +332,7 @@ async function searchWeb(query) {
 
 async function loadSessions() {
   try {
-    const res = await fetch('/api/sessions', { headers: getHeaders() });
+    const res = await apiFetch('/api/sessions', { headers: getHeaders() });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Unable to load sessions');
 
@@ -329,7 +349,7 @@ async function loadSessions() {
 }
 
 async function getSessions() {
-  const res = await fetch('/api/sessions', { headers: getHeaders() });
+  const res = await apiFetch('/api/sessions', { headers: getHeaders() });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Unable to load conversations');
   return data.sessions || [];
@@ -365,7 +385,7 @@ function renderSessions(sessions = [], activeSession) {
 
 async function newSession() {
   try {
-    const res = await fetch('/api/sessions/new', {
+    const res = await apiFetch('/api/sessions/new', {
       method: 'POST',
       headers: getHeaders(),
       body: JSON.stringify({}),
@@ -388,7 +408,7 @@ async function newSession() {
 
 async function switchSession(sessionId) {
   try {
-    const res = await fetch('/api/sessions/' + encodeURIComponent(sessionId) + '/activate', {
+    const res = await apiFetch('/api/sessions/' + encodeURIComponent(sessionId) + '/activate', {
       method: 'POST',
       headers: getHeaders(),
     });
@@ -408,7 +428,7 @@ async function switchSession(sessionId) {
 
 async function loadChats(sid) {
   try {
-    const res = await fetch('/api/chats?session=' + encodeURIComponent(sid), {
+    const res = await apiFetch('/api/chats?session=' + encodeURIComponent(sid), {
       headers: getHeaders(),
     });
     const data = await res.json();
@@ -428,7 +448,7 @@ async function loadChats(sid) {
 
 async function showHistory() {
   try {
-    const res = await fetch('/api/chats?session=' + encodeURIComponent(currentSession), {
+    const res = await apiFetch('/api/chats?session=' + encodeURIComponent(currentSession), {
       headers: getHeaders(),
     });
     const data = await res.json();
@@ -445,7 +465,7 @@ async function showHistory() {
 async function exportChats() {
   setLoading(true);
   try {
-    const res = await fetch('/api/chats/export', { headers: getHeaders() });
+    const res = await apiFetch('/api/chats/export', { headers: getHeaders() });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Export failed');
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -473,7 +493,7 @@ async function uploadFile(event) {
   typingDiv.style.display = 'flex';
   typingLabel.textContent = 'Reading your file';
   try {
-    const res = await fetch('/api/analyze', {
+    const res = await apiFetch('/api/analyze', {
       method: 'POST',
       headers: { ...getHeaders(false) },
       body: formData,
@@ -498,7 +518,7 @@ async function uploadFile(event) {
 async function clearChat() {
   if (!confirm('Clear all messages in this session? This cannot be undone.')) return;
   try {
-    const res = await fetch('/api/chats/clear?session=' + encodeURIComponent(currentSession), {
+    const res = await apiFetch('/api/chats/clear?session=' + encodeURIComponent(currentSession), {
       method: 'POST',
       headers: getHeaders(),
     });
